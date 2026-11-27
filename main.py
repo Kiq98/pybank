@@ -77,19 +77,27 @@ def identificador(arquivo):
 def nubank(arquivo):
     # Leitura da fatura em PDF
     def ler_nubank():
+        texto = []
         transacoes = []
+        estornos = []
         lixo = ('IOF', 'Juros', 'rotativo', 'Total de compras', 'Multa de atraso', 'Saldo em atraso')  # encargos, saldo em atraso (anulado pelo crédito de atraso) e a linha de total
         try:
             with pdfplumber.open(arquivo) as pdf:
                 for pagina in pdf.pages:
-                    texto = pagina.extract_text().splitlines() # Separando texto em linhas
-                    for linha in texto:
-                        tem_data = re.search(r'\d{2}\s[A-Z]{3}', linha) # ex: 01 ABR
-                        tem_valor = re.search(r'R\$\s*[\d.]+,\d{2}', linha) # ex: R$ 100,00
-                        eh_negativo = re.search(r'[-\u2212]\s*R\$', linha) # pagamento/crédito
-                        eh_lixo = any(l in linha for l in lixo) # encargo ou total
-                        if tem_data and tem_valor and not eh_negativo and not eh_lixo:
-                            transacoes.append(linha)
+                    texto += pagina.extract_text().splitlines() # Separando texto em linhas
+            for linha in texto:
+                credito = re.search(r'Crédito de "([^"]+)"\s*−R\$\s*([\d.]+,\d{2})', linha)
+                if credito:
+                    estornos.append((credito.group(1), credito.group(2)))
+                    # Aqui seria um logging.info?
+            for linha in texto:
+                tem_data = re.search(r'\d{2}\s[A-Z]{3}', linha) # ex: 01 ABR
+                tem_valor = re.search(r'R\$\s*[\d.]+,\d{2}', linha) # ex: R$ 100,00
+                eh_negativo = re.search(r'[-\u2212]\s*R\$', linha) # pagamento/crédito
+                eh_lixo = any(l in linha for l in lixo) # encargo ou total
+                eh_estorno = any(nome in linha and f'R$ {valor}' in linha for nome, valor in estornos)
+                if tem_data and tem_valor and not eh_negativo and not eh_lixo and not eh_estorno:
+                    transacoes.append(linha)
         except FileNotFoundError as e:
             logging.error(f'Arquivo não encontrado: {e}')
         except Exception as e:
