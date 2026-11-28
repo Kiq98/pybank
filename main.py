@@ -88,8 +88,9 @@ def nubank(arquivo):
             for linha in texto:
                 credito = re.search(r'Crédito de "([^"]+)"\s*−R\$\s*([\d.]+,\d{2})', linha)
                 if credito:
-                    estornos.append((credito.group(1), credito.group(2)))
-                    # Aqui seria um logging.info?
+                    nome, valor = credito.group(1), credito.group(2)
+                    estornos.append((nome, valor))
+                    logging.info(f'Estorno: {nome} | R$ {valor}')
             for linha in texto:
                 tem_data = re.search(r'\d{2}\s[A-Z]{3}', linha) # ex: 01 ABR
                 tem_valor = re.search(r'R\$\s*[\d.]+,\d{2}', linha) # ex: R$ 100,00
